@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "EmoGo",
+    "slug": "emogo-hw10",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.r15h41002.emogohw10",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "faf1ecc5-ee8d-4476-8cb1-d6891e92213e"
+      }
+    },
+    "owner": "r15h41002",
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "EmoGo uses the camera to record short vlogs.",
+          "microphonePermission": "EmoGo records audio with your vlog.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "EmoGo attaches your location to each check-in."
+        }
+      ],
+      "expo-notifications"
+    ]
+  }
+}
