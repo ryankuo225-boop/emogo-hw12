@@ -1,5 +1,5 @@
 // Public URL of the EmoGo backend (FastAPI on Render). No trailing slash.
-export const API_URL = 'https://emogo-backend.onrender.com';
+export const API_URL = 'https://emogo-hw12.onrender.com';
 
 // Daily experience-sampling reminders (24h clock, local time).
 export const REMINDERS = [
