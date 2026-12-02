@@ -84,13 +84,41 @@ const postJson = (path, body) =>
     body: JSON.stringify(body),
   });
 
+// Expo's global fetch cannot upload {uri,name,type} FormData parts, so the video
+// goes through React Native's XMLHttpRequest, which reads the file natively.
 function postVlog(uri, ts, sessionId) {
-  const form = new FormData();
-  form.append('file', { uri, name: 'vlog.mp4', type: 'video/mp4' });
-  form.append('ts', ts);
-  form.append('device_id', DEVICE_ID);
-  form.append('session_id', sessionId);
-  return fetchWithTimeout(`${API_URL}/api/vlogs`, { method: 'POST', body: form }, 180000);
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append('file', { uri, name: 'vlog.mp4', type: 'video/mp4' });
+    form.append('ts', ts);
+    form.append('device_id', DEVICE_ID);
+    form.append('session_id', sessionId);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}/api/vlogs`);
+    xhr.timeout = 180000;
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve(JSON.parse(xhr.responseText))
+        : reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText}`));
+    xhr.onerror = () => reject(new Error('network error'));
+    xhr.ontimeout = () => reject(new Error('timeout'));
+    xhr.send(form);
+  });
+}
+
+async function getPosition() {
+  if (!(await Location.hasServicesEnabledAsync())) {
+    try {
+      await Location.enableNetworkProviderAsync(); // Android: asks to turn location on
+    } catch {}
+  }
+  try {
+    return await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  } catch (e) {
+    const last = await Location.getLastKnownPositionAsync();
+    if (last) return last;
+    throw e;
+  }
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -108,6 +136,7 @@ export default function App() {
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState(null); // {sentiment, gps, vlog} -> 'ok' | error string
+  const [pending, setPending] = useState(null); // {ts, sessionId} of the check-in being submitted
   const [remindersOn, setRemindersOn] = useState(null);
   const [server, setServer] = useState('checking…');
 
@@ -153,12 +182,15 @@ export default function App() {
 
   async function submit() {
     setSubmitting(true);
-    const ts = new Date().toISOString();
-    const sessionId = `${Date.now()}`;
-    const out = { sentiment: '…', gps: '…', vlog: '…' };
+    // On a retry, keep the same check-in time and only resend the parts that failed.
+    const retry = pending && results && Object.values(results).some((v) => v !== 'ok');
+    const { ts, sessionId } = retry ? pending : { ts: new Date().toISOString(), sessionId: `${Date.now()}` };
+    setPending({ ts, sessionId });
+    const out = retry ? { ...results } : { sentiment: '…', gps: '…', vlog: '…' };
     setResults({ ...out });
 
     const step = async (key, fn) => {
+      if (out[key] === 'ok') return;
       try {
         await fn();
         out[key] = 'ok';
@@ -174,7 +206,7 @@ export default function App() {
     await step('gps', async () => {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') throw new Error('location permission denied');
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const pos = await getPosition();
       await postJson('/api/gps', {
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
@@ -190,6 +222,7 @@ export default function App() {
     if (Object.values(out).every((v) => v === 'ok')) {
       setMood(null);
       setVideoUri(null);
+      setPending(null);
     }
   }
 
